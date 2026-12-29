@@ -8,8 +8,22 @@ test_negative (test_long_core.TestLong.test_negative) ... ok
 test_rs (test_long_core.TestLong.test_rs) ... ok
 test_stage_same (test_long_core.TestLong.test_stage_same) ... ok
 test_stale (test_long_core.TestLong.test_stale) ... ok
+test_base_slice_unchanged (test_long_chart.TestChart.test_base_slice_unchanged) ... ok
+test_box_groups_and_chart (test_long_chart.TestChart.test_box_groups_and_chart) ... ok
+test_box_missing (test_long_chart.TestChart.test_box_missing) ... ok
+test_chart_all_units (test_long_chart.TestChart.test_chart_all_units) ... ok
+test_dividend (test_long_chart.TestChart.test_dividend) ... ok
+test_finance_missing (test_long_chart.TestChart.test_finance_missing) ... ok
+test_no_future_month (test_long_chart.TestChart.test_no_future_month) ... ok
+test_rs_matches_existing (test_long_chart.TestChart.test_rs_matches_existing) ... ok
+test_rs_missing (test_long_chart.TestChart.test_rs_missing) ... ok
 
 ----------------------------------------------------------------------
-Ran 10 tests in 1.822s
+Ran 19 tests in 1.755s
 
 OK
+
+Python syntax compilation: PASS
+Original core modules compared byte-for-byte: long_core.py, engine.py, market_detail.py, price_data.py unchanged.
+New chart figures and HTML serialization tested with synthetic data, Plotly 6.5.2.
+Live Yahoo Finance access, Streamlit runtime, and iPhone visual/interaction testing not performed; dependencies unavailable in test environment.

@@ -7,26 +7,21 @@ import pandas as pd
 import streamlit as st
 import yfinance as yf
 import pandas_market_calendars as mcal
-import plotly.graph_objects as go
+from mobile_chart218 import chart_html
+from streamlit.components.v1 import html as embed_chart
+from long_chart import chart_frame, daily_boxes, window, price_figure, finance_figure, dividend_years, CONFIG
 from market_detail import latest_closed
-from price_data import acquire
+from price_data import acquire, limited
 from long_core import annual_table, fundamentals, technical
 from copy_ui import consultation
 
-VERSION='1.0.0'
+VERSION='1.0.1'
 ROOT=Path(__file__).parent
 JP=dict(zip([f'{i}.T' for i in range(1617,1634)],['食品','エネルギー','建設資材','素材化学','医薬','自動車','鉄鋼非鉄','機械','電機精密','情報通信','電力ガス','運輸物流','商社卸売','小売','銀行','金融（除く銀行）','不動産']))
 US=dict(XLB='素材',XLC='通信サービス',XLE='エネルギー',XLF='金融',XLI='資本財',XLK='情報技術',XLP='生活必需品',XLRE='不動産',XLU='公益',XLV='医療',XLY='一般消費財')
 
 def table(d):
     return pd.DataFrame([{'項目':k,'値':('未取得・対象外' if v is None else (f'{v:,.4f}' if isinstance(v,float) else str(v)))} for k,v in d.items()])
-
-def chart(frame,date,name,mas):
-    x=frame[date] if date else frame.index
-    fig=go.Figure(go.Candlestick(x=x,open=frame.Open,high=frame.High,low=frame.Low,close=frame.Close,increasing_line_color='#d62828',decreasing_line_color='#16834b',name=name))
-    for key,label in mas: fig.add_trace(go.Scatter(x=x,y=frame[key],name=label,connectgaps=False))
-    fig.update_layout(template='plotly_white',height=450,xaxis_rangeslider_visible=False,margin=dict(l=10,r=10,t=10,b=10),legend=dict(orientation='h'))
-    return fig
 
 def download_finance(ticker,kind,today):
     t=yf.Ticker(ticker); notes=[]
@@ -69,23 +64,42 @@ if st.button('01 分析する',type='primary'):
     if not ticker: st.error('銘柄コードを入力してください。'); st.stop()
     try:
         now=datetime.now(ZoneInfo('Asia/Tokyo' if japan else 'America/New_York')); today=now.date()
-        cal=mcal.get_calendar('JPX' if japan else 'NYSE'); start=today-timedelta(days=365*6+60)
+        cal=mcal.get_calendar('JPX' if japan else 'NYSE'); base_start=today-timedelta(days=365*6+60); start=today-timedelta(days=365*12+60)
         schedule=cal.schedule(start_date=start,end_date=today+timedelta(days=40))
         expected=pd.Timestamp(latest_closed(schedule,now)); sessions=pd.DatetimeIndex(schedule.index).tz_localize(None).normalize()
         with st.spinner('価格と年次決算を取得中'):
             data,fail,log=acquire(yf,benchmark,[],[ticker],start,expected.date()+timedelta(days=1),expected,sessions)
+            if ticker not in data and not any(limited(str(v)) for v in fail.values()):
+                # The added long chart request must not prevent the original six-year analysis.
+                st.info('長期データの取得が不成功。従来の取得期間で再確認します。')
+                sessions=sessions[sessions>=pd.Timestamp(base_start)]
+                data,fail,short_log=acquire(yf,benchmark,[],[ticker],base_start,expected.date()+timedelta(days=1),expected,sessions)
+                log=log+short_log
             st.session_state['long_logs']=(settings,log,fail)
             if ticker not in data: st.error('価格を確認できないため判定保留：'+fail.get(ticker,'取得なし')); st.stop()
-            p,w,m=technical(data[ticker],data.get(benchmark),sessions)
+            # Preserve the original six-year decision input; extended history is chart-only.
+            base_sessions=sessions[sessions>=pd.Timestamp(base_start)]
+            base_ref=data[benchmark].loc[pd.Timestamp(base_start):] if benchmark in data else None
+            p,w,m=technical(data[ticker].loc[pd.Timestamp(base_start):],base_ref,base_sessions)
+            d=data[ticker]; ref=data.get(benchmark)
+            chart_note=''
+            try: _,cw,cm=technical(d,ref,sessions)
+            except Exception as e:
+                cw,cm=w,m; chart_note=f'長期足の計算失敗：{type(e).__name__}: {e}。従来の期間の週・月足を表示。'
+            bh,box_note=daily_boxes(d,sessions)
+            div_note=''; div=pd.Series(dtype=float)
+            try:
+                div=dividend_years(yf.Ticker(ticker).dividends,today.year-10,today.year-1)
+            except Exception as e: div_note=f'{type(e).__name__}: {e}'
             f,q,actual_kind,notes=download_finance(ticker,kind,today)
-            st.session_state['long_result']=(settings,datetime.now(ZoneInfo('Asia/Tokyo')).isoformat(),p,w,m,f,q,actual_kind,notes,log)
+            st.session_state['long_result']=(settings,datetime.now(ZoneInfo('Asia/Tokyo')).isoformat(),p,w,m,f,q,actual_kind,notes,log,d,ref,sessions,cw,cm,bh,box_note,div,div_note,chart_note)
     except Exception as e: st.error(f'判定保留：{type(e).__name__}: {e}')
 logs=st.session_state.get('long_logs')
 if logs and logs[0]==settings:
     with st.expander('07 取得確認・失敗理由'): st.dataframe(pd.DataFrame(logs[1]),hide_index=True); st.write(logs[2])
 r=st.session_state.get('long_result')
 if not r or r[0]!=settings: st.stop()
-_,stamp,p,w,m,f,q,actual_kind,notes,log=r
+_,stamp,p,w,m,f,q,actual_kind,notes,log,d,ref,sessions,cw,cm,bh,box_note,div,div_note,chart_note=r
 st.caption(f'取得JST：{stamp}｜価格日：{p["日足基準日"]}｜調整株価／Yahoo Finance／独立照合なし。財務は現在取得できる年次資料で公表日は未照合。')
 st.subheader(f'{ticker}｜{name}')
 st.write(f'企業種別：{actual_kind}')
@@ -98,15 +112,52 @@ if len(f): st.dataframe(f.sort_index(ascending=False),use_container_width=True)
 if notes: st.warning('財務取得の一部に失敗：'+' / '.join(notes))
 if actual_kind=='金融・REIT等（専用確認）': st.info('銀行なら自己資本比率・信用コスト・不良債権・利ざや、保険やREITなら業種固有指標を決算資料で確認。ここでは自動取得・判定しません。')
 st.subheader('05 独自価格補助（基本判定は変更しない）'); st.write(p['独自価格補助']); st.dataframe(table(p),hide_index=True,use_container_width=True)
-st.subheader('31 長期チャート｜確定週足・確定月足')
-if len(w): st.plotly_chart(chart(w.tail(156),'Actual','週足',[('MA30','30週線')]),use_container_width=True)
-if len(m): st.plotly_chart(chart(m,None,'月足',[('MA12','12か月線'),('MA24','24か月線')]),use_container_width=True)
+st.subheader('31 長期チャート｜BOX & RS と同じ配色')
+st.caption('白背景・陽線赤／陰線緑。確定足だけを表示。日足BOXは従来の日足ロジックをそのまま使用し、保有判定には使いません。')
+unit=st.radio('足の種類',['日足','週足','月足'],index=1,horizontal=True,key='lh101_unit')
+years=st.radio('表示期間（取得できた範囲）',[1,3,5,10],index=2,format_func=lambda x:f'{x}年',horizontal=True,key='lh101_years')
+ma_options={'日足':['MA30','MA12','MA24'],'週足':['MA30'],'月足':['MA12','MA24']}[unit]
+ma_labels={'MA30':'30週線','MA12':'12か月線','MA24':'24か月線'}
+mas=st.multiselect('移動平均線',ma_options,default=ma_options,format_func=lambda k:ma_labels[k],key='lh101_ma_'+unit)
+a,b,c=st.columns(3)
+show_box=a.checkbox('固定BOX（日足のみ）',value=True,disabled=unit!='日足',key='lh101_box')
+show_vol=b.checkbox('出来高',value=True,key='lh101_vol')
+show_rs=c.checkbox('対市場RS',value=True,key='lh101_rs')
+if chart_note: st.warning(chart_note)
+frame=window(chart_frame(d,cw,cm,ref,sessions,unit),years,d.index[-1])
+if frame.empty: st.info('表示期間に確定足がありません。')
+else:
+    st.caption(f'表示：{frame.index[0].date()} ～ {frame.index[-1].date()}／{len(frame):,}本。取得範囲：{d.index[0].date()} ～ {d.index[-1].date()}。')
+    if d.index[0]>d.index[-1]-pd.DateOffset(years=years): st.warning('希望期間の全履歴を取得できていません。取得できた範囲のみ表示。')
+    if unit=='日足' and show_box and box_note: st.warning('固定BOXは比較不可：'+box_note)
+    if unit=='日足' and show_box and not box_note and len(bh) and bh.index[0]>frame.index[0]: st.info(f'BOX計算の有効履歴は {bh.index[0].date()} 以降です。')
+    if show_rs and frame[['RS126','RS252']].isna().all().all(): st.info('対市場RSは連続データ不足のため未表示。')
+    fig=price_figure(frame,f'{ticker}｜{name}　{unit}・{years}年',unit,bh if unit=='日足' else None,show_box,show_vol,show_rs,mas)
+    st.plotly_chart(fig,use_container_width=True,config=CONFIG,key='lh101_chart')
+    st.caption('RS：TOPIX連動ETF（日本株）／SPY（米国株）との半年126日・1年252日の相対騰落率。0より上は市場より強い。日足の長期線は確定週・月の値を表示。BOXの確定前にさかのぼって描きません。')
+    if unit!='日足': st.caption('固定BOXを確認するには日足に切り替えてください。週・月への変換で途中の突破を隠さないためです。')
+    st.download_button('32 チャートHTML保存（ブラウザで表示）',fig.to_html(full_html=True,include_plotlyjs=True,config=CONFIG),f'long_{ticker}_{unit}_{years}y.html','text/html',key='lh101_html')
+if unit=='日足' and not box_note and len(bh):
+    with st.expander('従来のBOX & RSと同じスマホ用チャート（直近252日）'):
+        price_unit=q['株価通貨'] if q['株価通貨']!='不明' else '通貨未確認'
+        embed_chart(chart_html(d.join(bh,how='inner'),price_unit),height=620,scrolling=True)
+st.subheader('33 業績・配当グラフ（独自参考）')
+if len(f):
+    curr=q['財務通貨']; scale=1e8 if curr=='JPY' else 1e6 if curr!='不明' else 1
+    money_unit='億円' if curr=='JPY' else f'百万 {curr}' if curr!='不明' else '配信元単位（通貨不明）'
+    for col,label,den,lab in [('純利益','年間純利益',scale,money_unit),('希薄化EPS','希薄化EPS',1,curr if curr!='不明' else '配信元単位（通貨不明）')]:
+        if f[col].notna().any(): st.plotly_chart(finance_figure(f[col]/den,label,lab),use_container_width=True,config=CONFIG,key='lh101_fin_'+col)
+        else: st.info(label+'：未取得')
+else: st.info('年次財務データなし。')
+if div.notna().any(): st.plotly_chart(finance_figure(div,'年間配当（暦年・確定年）',q['株価通貨']),use_container_width=True,config=CONFIG,key='lh101_div')
+else: st.info('配当履歴未取得、または確認できる支払記録なし。'+div_note)
+st.caption('配当は配信元の1株当たり支払記録を暦年で集計（今年の途中分・会社予想は含まない）。欠損年をゼロとしません。分割調整・公式資料との独立照合なし。財務は年次決算期であり、配当の暦年とは異なります。')
 st.subheader('08 長期保有の相談資料')
 text=f'【LONG HOLD v{VERSION}】{market}｜{ticker}｜{name}｜{actual_kind}\n取得JST={stamp}｜Yahoo Finance・独立照合なし。調整株価。年次資料の公表日未照合。\n【基本】既存ワインスタイン候補：{p["基本ステージ"]}／{p["基本理由"]}\n【独自・財務参考】\n'+table(q).to_csv(index=False)+'\n【年次データ】\n'+f.to_csv()+'\n【独自・価格参考】\n'+table(p).to_csv(index=False)+'\n【保有理由（本人記入）】\n'+(thesis or '未記入')+'\n【取得注意】'+(' / '.join(notes) or '明示エラーなし（欠損は未取得）')+'\n基本と独自を分け、保有理由の維持・業績悪化・割高感・次に確認する公式資料を初心者向けに解説。売買断定なし。金融・ETFは一般企業基準を適用しない。'
 consultation(st,'09 相談用コピー',text,'ChatGPTへ貼り付け、長期保有の根拠とリスクを相談')
 b=BytesIO()
 with zipfile.ZipFile(b,'w',zipfile.ZIP_DEFLATED) as z:
-    for filename,frame in [('financials.csv',f),('weekly.csv',w),('monthly.csv',m),('finance_summary.csv',table(q)),('price_summary.csv',table(p)),('acquisition_log.csv',pd.DataFrame(log))]: z.writestr(filename,frame.to_csv().encode('utf-8-sig'))
+    for filename,frame in [('financials.csv',f),('weekly.csv',w),('monthly.csv',m),('daily_chart.csv',d.join(bh,how='left')),('annual_dividends.csv',div.to_frame('配信元配当')),('finance_summary.csv',table(q)),('price_summary.csv',table(p)),('acquisition_log.csv',pd.DataFrame(log))]: z.writestr(filename,frame.to_csv().encode('utf-8-sig'))
     z.writestr('consultation.txt',text.encode('utf-8'))
 st.download_button('10 分析資料ZIP保存',b.getvalue(),f'long_{ticker}_{p["日足基準日"]}.zip','application/zip')
 st.download_button('11 相談文TXT保存',text,f'long_{ticker}.txt','text/plain')
