@@ -1,3 +1,11 @@
+LONG HOLD v1.0.3
+Python unittest: 26 passed (21 existing + 5 mobile long).
+Python compileall: passed.
+Chromium standalone HTML with synthetic data: 9 combinations (320/390/900px × daily/weekly/monthly), render, no horizontal overflow, click, keyboard, zoom where available, volume and RS toggles passed.
+Actual iPhone/Safari, Streamlit integration, live data and investment performance: not tested.
+Fixed BOX modules, analysis and finance modules unchanged from v1.0.2.
+
+Previous results:
 LONG HOLD v1.0.2
 Synthetic data only.
 test_base_slice_unchanged (test_long_chart.TestChart.test_base_slice_unchanged) ... ok
