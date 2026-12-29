@@ -1,7 +1,7 @@
 test_cut_and_flat (test_dividend_study.TestDividend.test_cut_and_flat) ... ok
 test_empty (test_dividend_study.TestDividend.test_empty) ... ok
 test_fiscal (test_dividend_study.TestDividend.test_fiscal) ... ok
-test_fiscal_no_common (test_dividend_study.TestDividend.test_fiscal_no_common) ... /tmp/lh105/dividend_study.py:66: FutureWarning: The behavior of array concatenation with empty entries is deprecated. In a future version, this will no longer exclude empty items when determining the result dtype. To retain the old behavior, exclude the empty entries before the concat operation.
+test_fiscal_no_common (test_dividend_study.TestDividend.test_fiscal_no_common) ... /mnt/data/work/dividend_study.py:66: FutureWarning: The behavior of array concatenation with empty entries is deprecated. In a future version, this will no longer exclude empty items when determining the result dtype. To retain the old behavior, exclude the empty entries before the concat operation.
   paid=total.combine_first(common); result['簡易FCF配当負担%']=100*paid/fcf.where(fcf>0)
 ok
 test_gap (test_dividend_study.TestDividend.test_gap) ... ok
@@ -35,6 +35,23 @@ test_empty (test_mobile_long.TestMobileLong.test_empty) ... ok
 test_monthly_no_box (test_mobile_long.TestMobileLong.test_monthly_no_box) ... ok
 test_safe_title (test_mobile_long.TestMobileLong.test_safe_title) ... ok
 test_weekly (test_mobile_long.TestMobileLong.test_weekly) ... ok
+test_capital_gains (test_return_study.TestReturns.test_capital_gains) ... ok
+test_current_year_no_future (test_return_study.TestReturns.test_current_year_no_future) ... ok
+test_empty (test_return_study.TestReturns.test_empty) ... ok
+test_gain_and_dividend (test_return_study.TestReturns.test_gain_and_dividend) ... ok
+test_gap (test_return_study.TestReturns.test_gap) ... ok
+test_large_price_jump (test_return_study.TestReturns.test_large_price_jump) ... ok
+test_loss_not_offset (test_return_study.TestReturns.test_loss_not_offset) ... ok
+test_missing_dividend_column (test_return_study.TestReturns.test_missing_dividend_column) ... ok
+test_new_year_before_first_session (test_return_study.TestReturns.test_new_year_before_first_session) ... ok
+test_no_adjusted (test_return_study.TestReturns.test_no_adjusted) ... ok
+test_no_dividend_record (test_return_study.TestReturns.test_no_dividend_record) ... ok
+test_prior_year_end_required (test_return_study.TestReturns.test_prior_year_end_required) ... ok
+test_split_no_double_adjust (test_return_study.TestReturns.test_split_no_double_adjust) ... ok
+test_ten_years_no_reinvestment (test_return_study.TestReturns.test_ten_years_no_reinvestment) ... ok
+test_zero_consistent (test_return_study.TestReturns.test_zero_consistent) ... ok
+test_empty_ui (test_return_ui.TestReturnUI.test_empty_ui) ... ok
+test_three_modes (test_return_ui.TestReturnUI.test_three_modes) ... ok
 test_20_sessions (test_rs104.TestRS104.test_20_sessions) ... ok
 test_base_and_warmup (test_rs104.TestRS104.test_base_and_warmup) ... ok
 test_missing_benchmark (test_rs104.TestRS104.test_missing_benchmark) ... ok
@@ -43,9 +60,9 @@ test_no_future (test_rs104.TestRS104.test_no_future) ... ok
 test_sample_week_month (test_rs104.TestRS104.test_sample_week_month) ... ok
 
 ----------------------------------------------------------------------
-Ran 41 tests in 5.696s
+Ran 58 tests in 7.425s
 
 OK
 
 Python compileall: PASS
-Synthetic unit tests only; live data, Streamlit, iPhone not tested for v1.0.5.
+Synthetic data and mocked UI; live Streamlit, iPhone, online acquisition and official data verification not tested.
