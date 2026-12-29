@@ -16,6 +16,8 @@ def rs_history(d,ref,sessions):
     a=d.Close.reindex(dates)
     b=ref.Close.reindex(dates) if ref is not None else pd.Series(np.nan,index=dates)
     ratio=(a/b).where((a>0)&(b>0))
+    result['RSRatio']=ratio
+    result['RSMA20Ratio']=ratio.rolling(20,min_periods=20).mean()
     for n in (126,252):
         result[f'RS{n}']=(100*(ratio/ratio.shift(n)-1)).where(ratio.rolling(n+1).count()==n+1)
     return result

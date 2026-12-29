@@ -1,13 +1,14 @@
-LONG HOLD v1.0.3
-Python unittest: 26 passed (21 existing + 5 mobile long).
-Python compileall: passed.
-Chromium standalone HTML with synthetic data: 9 combinations (320/390/900px × daily/weekly/monthly), render, no horizontal overflow, click, keyboard, zoom where available, volume and RS toggles passed.
-Actual iPhone/Safari, Streamlit integration, live data and investment performance: not tested.
-Fixed BOX modules, analysis and finance modules unchanged from v1.0.2.
-
-Previous results:
-LONG HOLD v1.0.2
-Synthetic data only.
+test_cut_and_flat (test_dividend_study.TestDividend.test_cut_and_flat) ... ok
+test_empty (test_dividend_study.TestDividend.test_empty) ... ok
+test_fiscal (test_dividend_study.TestDividend.test_fiscal) ... ok
+test_fiscal_no_common (test_dividend_study.TestDividend.test_fiscal_no_common) ... /tmp/lh105/dividend_study.py:66: FutureWarning: The behavior of array concatenation with empty entries is deprecated. In a future version, this will no longer exclude empty items when determining the result dtype. To retain the old behavior, exclude the empty entries before the concat operation.
+  paid=total.combine_first(common); result['簡易FCF配当負担%']=100*paid/fcf.where(fcf>0)
+ok
+test_gap (test_dividend_study.TestDividend.test_gap) ... ok
+test_no_event (test_dividend_study.TestDividend.test_no_event) ... ok
+test_no_future_yield (test_dividend_study.TestDividend.test_no_future_yield) ... ok
+test_split_no_double_adjust (test_dividend_study.TestDividend.test_split_no_double_adjust) ... ok
+test_ten_years (test_dividend_study.TestDividend.test_ten_years) ... ok
 test_base_slice_unchanged (test_long_chart.TestChart.test_base_slice_unchanged) ... ok
 test_box_groups_and_chart (test_long_chart.TestChart.test_box_groups_and_chart) ... ok
 test_box_missing (test_long_chart.TestChart.test_box_missing) ... ok
@@ -29,12 +30,22 @@ test_negative (test_long_core.TestLong.test_negative) ... ok
 test_rs (test_long_core.TestLong.test_rs) ... ok
 test_stage_same (test_long_core.TestLong.test_stage_same) ... ok
 test_stale (test_long_core.TestLong.test_stale) ... ok
+test_daily_box (test_mobile_long.TestMobileLong.test_daily_box) ... ok
+test_empty (test_mobile_long.TestMobileLong.test_empty) ... ok
+test_monthly_no_box (test_mobile_long.TestMobileLong.test_monthly_no_box) ... ok
+test_safe_title (test_mobile_long.TestMobileLong.test_safe_title) ... ok
+test_weekly (test_mobile_long.TestMobileLong.test_weekly) ... ok
+test_20_sessions (test_rs104.TestRS104.test_20_sessions) ... ok
+test_base_and_warmup (test_rs104.TestRS104.test_base_and_warmup) ... ok
+test_missing_benchmark (test_rs104.TestRS104.test_missing_benchmark) ... ok
+test_missing_no_fill (test_rs104.TestRS104.test_missing_no_fill) ... ok
+test_no_future (test_rs104.TestRS104.test_no_future) ... ok
+test_sample_week_month (test_rs104.TestRS104.test_sample_week_month) ... ok
 
 ----------------------------------------------------------------------
-Ran 21 tests in 3.288s
+Ran 41 tests in 5.696s
 
 OK
 
 Python compileall: PASS
-Core files and BOX & RS v2.1.9 original renderer byte equality: PASS
-Live Yahoo Finance, Streamlit browser and iPhone: NOT TESTED.
+Synthetic unit tests only; live data, Streamlit, iPhone not tested for v1.0.5.

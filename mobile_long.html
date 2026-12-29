@@ -4,14 +4,39 @@
 const data=__DATA__, bars=data.rows, $=s=>document.querySelector(s), canvas=$('canvas'),ctx=canvas.getContext('2d');
 const UP='#c62e37',DOWN='#087e55',styles={MA30:['30週線','#2563eb'],MA12:['12か月線','#d97706'],MA24:['24か月線','#9333ea'],RS126:['半年RS','#2563eb'],RS252:['1年RS','#d97706']};
 const finite=Number.isFinite, fmt=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2}):'不明', volfmt=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:0}):'不明';
-let count=bars.length,picked=bars.length-1,showVol=data.vol,showRS=data.rs,showBox=data.box,active=new Set(data.mas);
+let count=bars.length,picked=bars.length-1,showVol=data.vol,showRS=data.rs,showBox=data.box,rsLarge=false,active=new Set(data.mas);
 $('#heading').textContent=data.title+'（'+data.currency+'）';
 function button(parent,label,action,color){const el=document.createElement('button');el.type='button';el.textContent=label;el.onclick=action;if(color)el.style.borderBottom='4px solid '+color;parent.append(el);return el;}
+const modeNav=document.createElement('nav');modeNav.setAttribute('aria-label','グラフ切替');$('main').insertBefore(modeNav,$('nav'));
+const priceMode=button(modeNav,'株価チャート',()=>{rsLarge=false;draw()}), rsMode=button(modeNav,'RS拡大チャート',()=>{rsLarge=true;draw()},'#2563eb');
 const ranges=new Map();for(const n of [...new Set([Math.min(60,bars.length),Math.min(120,bars.length),bars.length])])ranges.set(n,button($('nav'),n===bars.length?'全期間':`直近${n}本`,()=>{count=n;picked=bars.length-1;draw()}));
 const lineBtns=new Map();for(const k of data.mas)lineBtns.set(k,button($('.legend'),styles[k][0],()=>{active.has(k)?active.delete(k):active.add(k);draw()},styles[k][1]));
 const boxBtn=data.box?button($('.legend'),'固定BOX・参考床',()=>{showBox=!showBox;draw()},'#287897'):null;
-const volBtn=button($('.legend'),'出来高',()=>{showVol=!showVol;draw()},'#68717d'),rsBtn=button($('.legend'),'対市場RS',()=>{showRS=!showRS;draw()},'#2563eb');
+const volBtn=button($('.legend'),'出来高',()=>{showVol=!showVol;draw()},'#68717d'),rsBtn=button($('.legend'),'半年・1年RS（%）',()=>{showRS=!showRS;draw()},'#2563eb');
+function drawRS(){
+ const width=canvas.clientWidth;if(width<100)return;
+ const height=370,top=18,bottom=330,scale=window.devicePixelRatio||1;
+ canvas.style.height=height+'px';canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);ctx.scale(scale,scale);ctx.font='13px sans-serif';
+ const start=Math.max(0,bars.length-count),rows=bars.slice(start);picked=Math.max(start,Math.min(picked,bars.length-1));
+ const v=rows.flatMap(b=>[b.RSIndex,b.RSMA20]).filter(finite), low=Math.min(100,...v),high=Math.max(100,...v),pad=Math.max((high-low)*.10,.6),min=low-pad,max=high+pad;
+ const left=7,axis=width-Math.max(64,ctx.measureText(fmt(max)).width+12,ctx.measureText(fmt(min)).width+12),step=(axis-left)/rows.length,x=i=>left+(i+.5)*step,y=n=>top+(bottom-top)*(max-n)/(max-min);
+ function stroke(x1,y1,x2,y2,color,w=1,dash=[]){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);}
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);
+ for(let i=0;i<=4;i++){const n=min+(max-min)*i/4; if(Math.abs(y(n)-y(100))<16)continue;stroke(left,y(n),axis,y(n),'#e1e5eb');ctx.fillStyle='#242d38';ctx.fillText(fmt(n),axis+4,y(n)+4);}
+ stroke(left,y(100),axis,y(100),'#77808b',1.5,[5,4]);ctx.fillStyle='#374151';ctx.fillText('100',axis+4,y(100)+4);
+ for(const [key,color,dash] of [['RSIndex','#2563eb',[]],['RSMA20','#d97706',[6,4]]]){for(let i=0;i<rows.length;i++){if(!finite(rows[i][key]))continue;if(i>0&&finite(rows[i-1][key]))stroke(x(i-1),y(rows[i-1][key]),x(i),y(rows[i][key]),color,2.5,dash);else {ctx.fillStyle=color;ctx.beginPath();ctx.arc(x(i),y(rows[i][key]),2.5,0,2*Math.PI);ctx.fill();}}}
+ if(!v.length){ctx.fillStyle='#374151';ctx.fillText('比較データなし',left,top+30);}
+ ctx.fillStyle='#374151';for(const i of new Set([0,Math.floor((rows.length-1)/2),rows.length-1])){const label=rows[i].date.slice(0,7),tw=ctx.measureText(label).width;ctx.fillText(label,Math.min(axis-tw,Math.max(left,x(i)-tw/2)),bottom+24);}
+ const b=bars[picked],pos=x(picked-start);stroke(pos,top,pos,bottom,'#505866',1,[3,3]);for(const [key,c] of [['RSIndex','#2563eb'],['RSMA20','#d97706']])if(finite(b[key])){ctx.fillStyle=c;ctx.beginPath();ctx.arc(pos,y(b[key]),4,0,2*Math.PI);ctx.fill();}
+ $('#range').textContent=rows[0].date+' ～ '+rows[rows.length-1].date+'　基準日：'+(data.rs_base||'なし')+' = 100';$('#ohlc').textContent=b.date+'　RS '+fmt(b.RSIndex);$('#info').textContent='青：対市場RS　｜　オレンジ破線：RS20日線　｜　灰：100';$('#values').textContent='RS20日線 '+fmt(b.RSMA20)+'　／　基準比 '+(finite(b.RSIndex)?(b.RSIndex>=100?'+':'')+fmt(b.RSIndex-100)+'%':'不明');$('#note').textContent='100超＝基準日から市場より強い。株価の上昇とは限りません。20日線は日足で計算し、週・月の確定日に表示。拡大しても基準日は変わりません。';
+ for(const [n,el] of ranges)el.setAttribute('aria-pressed',n===count);
+ function select(e){const i=Math.floor((e.clientX-canvas.getBoundingClientRect().left-left)/step),next=start+Math.max(0,Math.min(rows.length-1,i));if(next!==picked){picked=next;draw();}}
+ canvas.onclick=select;canvas.onpointermove=e=>{if(e.pointerType==='mouse')select(e)};canvas.onkeydown=e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();picked=Math.max(start,Math.min(bars.length-1,picked+(e.key==='ArrowLeft'?-1:1)));draw();};
+}
 function draw(){
+ priceMode.setAttribute('aria-pressed',!rsLarge);rsMode.setAttribute('aria-pressed',rsLarge);$('.legend').style.display=rsLarge?'none':'flex';canvas.setAttribute('aria-label',rsLarge?'RSチャート。タップまたは左右キーで日付を選択':'株価チャート。タップまたは左右キーで足を選択');
+ if(rsLarge){drawRS();return;}
+ $('#note').textContent='赤＝陽線、緑＝陰線。足をタップして数値を確認。拡大は表示だけを変更します。';
  const width=canvas.clientWidth;if(width<100)return;
  const priceBottom=330, volTop=354,volBottom=424,rsTop=showVol?449:354,rsBottom=rsTop+93, bottom=showRS?rsBottom:showVol?volBottom:priceBottom,height=bottom+37,scale=window.devicePixelRatio||1;
  canvas.style.height=height+'px';canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);ctx.scale(scale,scale);ctx.font='12px sans-serif';

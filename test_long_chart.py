@@ -18,7 +18,7 @@ class TestChart(unittest.TestCase):
         for n in [126,252]: self.assertAlmostEqual(rs[f'RS{n}'].iloc[-1],relative(self.d,self.ref,self.sessions,n))
     def test_rs_missing(self):
         ref=self.ref.drop(self.ref.index[-10]); rs=rs_history(self.d,ref,self.sessions)
-        self.assertTrue(rs.iloc[-1].isna().all())
+        self.assertTrue(rs[['RS126','RS252']].iloc[-1].isna().all())
     def test_no_future_month(self):
         d=chart_frame(self.d,self.w,self.m,self.ref,self.sessions,'日足')
         m=self.m.iloc[-1]; self.assertAlmostEqual(d.MA12.iloc[-1],m.MA12)

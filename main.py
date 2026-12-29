@@ -15,8 +15,9 @@ from market_detail import latest_closed
 from price_data import acquire, limited
 from long_core import annual_table, fundamentals, technical
 from copy_ui import consultation
+from dividend_study import study, fiscal_dividends, NOTE, FISCAL_NOTE
 
-VERSION='1.0.3'
+VERSION='1.0.5'
 ROOT=Path(__file__).parent
 JP=dict(zip([f'{i}.T' for i in range(1617,1634)],['食品','エネルギー','建設資材','素材化学','医薬','自動車','鉄鋼非鉄','機械','電機精密','情報通信','電力ガス','運輸物流','商社卸売','小売','銀行','金融（除く銀行）','不動産']))
 US=dict(XLB='素材',XLC='通信サービス',XLE='エネルギー',XLF='金融',XLI='資本財',XLK='情報技術',XLP='生活必需品',XLRE='不動産',XLU='公益',XLV='医療',XLY='一般消費財')
@@ -34,9 +35,15 @@ def download_finance(ticker,kind,today):
     elif kind!='ETF・投資信託' and str(info.get('sector','')).lower() in ('financial services','financial','real estate'): kind='金融・REIT等（専用確認）'
     elif kind=='一般事業会社' and (str(info.get('quoteType','')).upper()!='EQUITY' or not info.get('sector')):
         kind='分類未確認（専用確認）'
+    cash=None
     if kind=='ETF・投資信託': f=annual_table(None,None,None,today)
-    else: f=annual_table(get('income_stmt',None),get('balance_sheet',None),get('cashflow',None),today)
-    return f,fundamentals(f,info,kind,today),kind,notes
+    else:
+        cash=get('cashflow',None)
+        f=annual_table(get('income_stmt',None),get('balance_sheet',None),cash,today)
+    try: div_fiscal=fiscal_dividends(f,cash,kind)
+    except Exception as e:
+        notes.append(f"配当財務集計失敗：{type(e).__name__}: {e}"); div_fiscal=pd.DataFrame(index=f.index)
+    return f,fundamentals(f,info,kind,today),kind,notes,div_fiscal
 
 st.set_page_config(page_title=f'LONG HOLD v{VERSION}',layout='wide')
 st.title(f'LONG HOLD v{VERSION}｜長期保有研究')
@@ -61,7 +68,7 @@ kind=st.selectbox('企業の種類（金融・ETFは一般企業と分ける）'
 thesis=st.text_area('保有理由・競争力・事業リスク（自分の言葉で／任意）',key=market+ticker+'thesis',placeholder='例：どんな事業で利益を得るか。競合に勝てる理由。保有理由が崩れる条件。')
 settings=(market,ticker,name,sector,kind)
 if st.button('01 分析する',type='primary'):
-    st.session_state.pop('long_result',None)
+    st.session_state.pop('long_result_105',None)
     if not ticker: st.error('銘柄コードを入力してください。'); st.stop()
     try:
         now=datetime.now(ZoneInfo('Asia/Tokyo' if japan else 'America/New_York')); today=now.date()
@@ -88,19 +95,25 @@ if st.button('01 分析する',type='primary'):
             except Exception as e:
                 cw,cm=w,m; chart_note=f'長期足の計算失敗：{type(e).__name__}: {e}。従来の期間の週・月足を表示。'
             bh,box_note=daily_boxes(d,sessions)
-            div_note=''; div=pd.Series(dtype=float)
+            div_note=''; history=None
             try:
-                div=dividend_years(yf.Ticker(ticker).dividends,today.year-10,today.year-1)
+                history=yf.Ticker(ticker).history(start=f'{today.year-10}-01-01',end=str(expected.date()+timedelta(days=1)),interval='1d',auto_adjust=False,actions=True,repair=False,timeout=15,raise_errors=True)
             except Exception as e: div_note=f'{type(e).__name__}: {e}'
-            f,q,actual_kind,notes=download_finance(ticker,kind,today)
-            st.session_state['long_result']=(settings,datetime.now(ZoneInfo('Asia/Tokyo')).isoformat(),p,w,m,f,q,actual_kind,notes,log,d,ref,sessions,cw,cm,bh,box_note,div,div_note,chart_note)
+            try:
+                dividends,div_summary=study(history,schedule.index,today,d.index[-1])
+            except Exception as e:
+                div_note+=f" 配当集計失敗：{type(e).__name__}: {e}"
+                dividends,div_summary=study(None,schedule.index,today,d.index[-1])
+            f,q,actual_kind,notes,div_fiscal=download_finance(ticker,kind,today)
+            st.session_state['long_result_105']=(settings,datetime.now(ZoneInfo('Asia/Tokyo')).isoformat(),p,w,m,f,q,actual_kind,notes,log,d,ref,sessions,cw,cm,bh,box_note,dividends,div_note,chart_note,div_summary,div_fiscal)
     except Exception as e: st.error(f'判定保留：{type(e).__name__}: {e}')
 logs=st.session_state.get('long_logs')
 if logs and logs[0]==settings:
     with st.expander('07 取得確認・失敗理由'): st.dataframe(pd.DataFrame(logs[1]),hide_index=True); st.write(logs[2])
-r=st.session_state.get('long_result')
+r=st.session_state.get('long_result_105')
 if not r or r[0]!=settings: st.stop()
-_,stamp,p,w,m,f,q,actual_kind,notes,log,d,ref,sessions,cw,cm,bh,box_note,div,div_note,chart_note=r
+_,stamp,p,w,m,f,q,actual_kind,notes,log,d,ref,sessions,cw,cm,bh,box_note,dividends,div_note,chart_note,div_summary,div_fiscal=r
+div=dividends['年間配当（1株）']
 st.caption(f'取得JST：{stamp}｜価格日：{p["日足基準日"]}｜調整株価／Yahoo Finance／独立照合なし。財務は現在取得できる年次資料で公表日は未照合。')
 st.subheader(f'{ticker}｜{name}')
 st.write(f'企業種別：{actual_kind}')
@@ -135,7 +148,7 @@ else:
     ma_labels={'MA30':'30週線','MA12':'12か月線','MA24':'24か月線'}
     mas=st.multiselect('移動平均線',ma_options,default=ma_options,format_func=lambda k:ma_labels[k],key='lh102_ma_'+unit)
     show_box=unit=='日足' and st.checkbox('固定BOX（日足のみ）',value=True,key='lh103_box')
-    st.caption('出来高・RSは初期非表示。グラフの下のボタンで切替。週足1年を初期表示とし、期間は自由に変更できます。')
+    st.caption('上の「RS拡大チャート」で専用の大きなRS表示へ切替。出来高・半年／1年RSは従来どおりグラフ下のボタンで切替。週足1年を初期表示とし、期間は自由に変更できます。')
     show_vol=False
     show_rs=False
     if chart_note: st.warning(chart_note)
@@ -146,19 +159,20 @@ else:
         if d.index[0]>d.index[-1]-pd.DateOffset(years=years): st.warning('希望期間の全履歴を取得できていません。取得できた範囲のみ表示。')
         if unit=='日足' and show_box and box_note: st.warning('固定BOXは比較不可：'+box_note)
         if unit=='日足' and show_box and not box_note and len(bh) and bh.index[0]>frame.index[0]: st.info(f'BOX計算の有効履歴は {bh.index[0].date()} 以降です。')
-        if frame[['RS126','RS252']].isna().all().all(): st.info('対市場RSは連続データ不足のため未表示。')
+        if frame[['RS126','RS252']].isna().all().all(): st.info('半年・1年RSは連続データ不足のため未表示。')
+        if frame['RSRatio'].isna().all(): st.info('RS拡大チャートは比較できる価格がありません。')
         price_unit=q['株価通貨'] if q['株価通貨']!='不明' else ('円（表示単位・配信元通貨未確認）' if japan else '通貨未確認')
         title=f'{ticker}｜{name}　{unit}・{years}年'
         try:
             mobile=long_html(frame,title,unit,price_unit,bh if unit=='日足' else None,mas,show_box,show_vol,show_rs)
-            embed_chart(mobile,height=720,scrolling=True)
+            embed_chart(mobile,height=760,scrolling=True)
             st.download_button('32 長期チャートHTML保存（ブラウザで表示）',mobile,f'long_{ticker}_{unit}_{years}y.html','text/html',key='lh103_html')
         except ValueError as e:
             st.warning(f'スマホ表示不可：{e}。下の詳細表示をお試しください。')
         with st.expander('従来の詳細チャート（拡大・PC向け）'):
             fig=price_figure(frame,title,unit,bh if unit=='日足' else None,show_box,True,True,mas)
             st.plotly_chart(fig,use_container_width=True,config=CONFIG,key='lh103_detail')
-        st.caption('RS：TOPIX連動ETF（日本株）／SPY（米国株）との半年126日・1年252日の相対騰落率。0より上は市場より強い。日足の長期線は確定週・月の値を表示。BOXの確定前にさかのぼって描きません。')
+        st.caption('RS拡大：表示期間の最初の比較可能日＝100。RS20日線は日足20営業日の平均を同じ基準で表示。拡大操作では基準日を維持。比較先：TOPIX連動ETF（日本株）／SPY（米国株）との半年126日・1年252日の相対騰落率。0より上は市場より強い。日足の長期線は確定週・月の値を表示。BOXの確定前にさかのぼって描きません。')
         if unit!='日足': st.caption('固定BOXを確認するには日足に切り替えてください。週・月への変換で途中の突破を隠さないためです。')
 st.subheader('33 業績・配当グラフ（独自参考）')
 if len(f):
@@ -170,14 +184,29 @@ if len(f):
 else: st.info('年次財務データなし。')
 if div.notna().any(): st.plotly_chart(finance_figure(div,'年間配当（暦年・確定年）',q['株価通貨']),use_container_width=True,config=CONFIG,key='lh101_div')
 else: st.info('配当履歴未取得、または確認できる支払記録なし。'+div_note)
-st.caption('配当は配信元の1株当たり支払記録を暦年で集計（今年の途中分・会社予想は含まない）。欠損年をゼロとしません。分割調整・公式資料との独立照合なし。財務は年次決算期であり、配当の暦年とは異なります。')
+st.caption(NOTE)
+st.subheader('34 配当学習・10年間の分析（独自参考）')
+if div_note: st.warning('配当取得失敗：'+div_note)
+st.caption('実績参考利回りは直近12か月の配信元配当÷配当調整なし終値。株式分割調整・実際の取引価格は要照合。会社予想・今年の年間確定値とは別です。')
+st.dataframe(table(div_summary),hide_index=True,use_container_width=True)
+st.dataframe(dividends.sort_index(ascending=False),use_container_width=True)
+st.caption('10年の年次データから比較できるのは最大9回。欠損をまたいだ増減は数えません。回数は取得範囲内の参考値。')
+if dividends['増減率%'].notna().any(): st.plotly_chart(finance_figure(dividends['増減率%'],'配当の前年比増減率','%'),use_container_width=True,config=CONFIG,key='lh105_div_growth')
+st.caption(FISCAL_NOTE)
+if actual_kind=='一般事業会社' and not div_fiscal.empty: st.dataframe(div_fiscal.sort_index(ascending=False),use_container_width=True)
+else: st.info('一般事業会社向け財務配当比率は対象外または未取得。')
+if len(f) and actual_kind=='一般事業会社' and f['簡易FCF'].notna().any(): st.caption('簡易FCFの原数値は04の年次財務表を確認してください。')
+lesson=f'【LONG HOLD v{VERSION} 配当学習】{market}｜{ticker}｜{name}｜{actual_kind}\n取得JST={stamp}／価格日={p["日足基準日"]}／株価通貨={q["株価通貨"]}／財務通貨={q["財務通貨"]}\n{NOTE}\n{FISCAL_NOTE}\n【配当集計】\n'+table(div_summary).to_csv(index=False)+'\n【過去10暦年】\n'+dividends.to_csv()+'\n【決算期別配当負担】\n'+div_fiscal.to_csv()+'\n【年次財務】\n'+f.to_csv()+'\n【取得注意】'+(div_note or '明示エラーなし・独立照合なし')+'\n初心者向けに配当利回り、増配率、減配回数、配当性向、FCF負担、配当の持続性と注意点を順に説明。会社予想と実績、暦年と決算期を区別し、公式IRで分割・特別配当・予想配当・配当方針を確認。売買断定なし。最後に理解確認の質問を1問。'
+consultation(st,'35 配当学習相談用コピー',lesson,'ChatGPTに貼り付け、配当の見方を初心者向けに相談')
 st.subheader('08 長期保有の相談資料')
 text=f'【LONG HOLD v{VERSION}】{market}｜{ticker}｜{name}｜{actual_kind}\n取得JST={stamp}｜Yahoo Finance・独立照合なし。調整株価。年次資料の公表日未照合。\n【基本】既存ワインスタイン候補：{p["基本ステージ"]}／{p["基本理由"]}\n【独自・財務参考】\n'+table(q).to_csv(index=False)+'\n【年次データ】\n'+f.to_csv()+'\n【独自・価格参考】\n'+table(p).to_csv(index=False)+'\n【保有理由（本人記入）】\n'+(thesis or '未記入')+'\n【取得注意】'+(' / '.join(notes) or '明示エラーなし（欠損は未取得）')+'\n基本と独自を分け、保有理由の維持・業績悪化・割高感・次に確認する公式資料を初心者向けに解説。売買断定なし。金融・ETFは一般企業基準を適用しない。'
+text+='\n'+lesson
 consultation(st,'09 相談用コピー',text,'ChatGPTへ貼り付け、長期保有の根拠とリスクを相談')
 b=BytesIO()
 with zipfile.ZipFile(b,'w',zipfile.ZIP_DEFLATED) as z:
-    for filename,frame in [('financials.csv',f),('weekly.csv',w),('monthly.csv',m),('daily_chart.csv',d.join(bh,how='left')),('annual_dividends.csv',div.to_frame('配信元配当')),('finance_summary.csv',table(q)),('price_summary.csv',table(p)),('acquisition_log.csv',pd.DataFrame(log))]: z.writestr(filename,frame.to_csv().encode('utf-8-sig'))
+    for filename,frame in [('financials.csv',f),('weekly.csv',w),('monthly.csv',m),('daily_chart.csv',d.join(bh,how='left')),('annual_dividends.csv',dividends),('dividend_summary.csv',table(div_summary)),('dividend_fiscal.csv',div_fiscal),('finance_summary.csv',table(q)),('price_summary.csv',table(p)),('acquisition_log.csv',pd.DataFrame(log))]: z.writestr(filename,frame.to_csv().encode('utf-8-sig'))
     z.writestr('consultation.txt',text.encode('utf-8'))
+    z.writestr('dividend_consultation.txt',lesson.encode('utf-8'))
 st.download_button('10 分析資料ZIP保存',b.getvalue(),f'long_{ticker}_{p["日足基準日"]}.zip','application/zip')
 st.download_button('11 相談文TXT保存',text,f'long_{ticker}.txt','text/plain')
 st.caption('本アプリは学習用。企業価値や将来成長を保証せず、長期保有の成否・有効性は未検証。')
