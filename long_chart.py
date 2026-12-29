@@ -26,6 +26,21 @@ def daily_boxes(d,sessions):
     except Exception as e:
         return pd.DataFrame(index=d.index),str(e)
 
+def reference_box_chart(d,sessions):
+    """BOX & RS v2.1.9 default as-of date and 1050 calendar day input.
+
+    Reuse acquired prices without an extra network request. Matching input
+    prices and session calendar are required for identical BOX results.
+    """
+    if d is None or d.empty:
+        raise ValueError('描画用の株価なし')
+    end=pd.Timestamp(d.index[-1])
+    start=end-pd.Timedelta(days=1050)
+    scoped=d.loc[start:end]
+    h=checked_history(scoped,sessions,end,include_research=False)
+    return scoped.join(h,how='inner')
+
+
 def chart_frame(d,w,m,ref,sessions,unit):
     weekly=w.set_index('Actual') if len(w) else pd.DataFrame(index=pd.DatetimeIndex([]))
     # Display averages only once the corresponding period is complete. Do not backfill.

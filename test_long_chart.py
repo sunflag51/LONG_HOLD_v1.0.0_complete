@@ -39,6 +39,16 @@ class TestChart(unittest.TestCase):
         frame=window(chart_frame(self.d,self.w,self.m,self.ref,self.sessions,'日足'),1,self.d.index[-1]); fig=price_figure(frame,'sample','日足',h)
         self.assertTrue(any(t.name=='BOX天井' for t in fig.data)); self.assertTrue(len(fig.layout.shapes)>1)
         html=chart_html(self.d.join(h),'JPY'); self.assertNotIn('__DATA__',html)
+    def test_reference_box_chart_matches_original_input(self):
+        end=self.d.index[-1]; start=end-pd.Timedelta(days=1050)
+        scoped=self.d.loc[start:end]
+        expected=scoped.join(checked_history(scoped,self.sessions,end,include_research=False),how='inner')
+        actual=reference_box_chart(self.d,self.sessions)
+        pd.testing.assert_frame_equal(actual,expected)
+        self.assertGreaterEqual(actual.index[0],start)
+        self.assertEqual(chart_html(actual,'JPY'),chart_html(expected,'JPY'))
+    def test_reference_box_missing(self):
+        with self.assertRaises(ValueError): reference_box_chart(self.d.tail(100),self.sessions)
     def test_box_missing(self):
         h,note=daily_boxes(self.d.tail(100),self.sessions); self.assertTrue(note); self.assertFalse(len(box_groups(h)))
     def test_finance_missing(self):

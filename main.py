@@ -9,13 +9,13 @@ import yfinance as yf
 import pandas_market_calendars as mcal
 from mobile_chart218 import chart_html
 from streamlit.components.v1 import html as embed_chart
-from long_chart import chart_frame, daily_boxes, window, price_figure, finance_figure, dividend_years, CONFIG
+from long_chart import chart_frame, daily_boxes, window, price_figure, finance_figure, dividend_years, reference_box_chart, CONFIG
 from market_detail import latest_closed
 from price_data import acquire, limited
 from long_core import annual_table, fundamentals, technical
 from copy_ui import consultation
 
-VERSION='1.0.1'
+VERSION='1.0.2'
 ROOT=Path(__file__).parent
 JP=dict(zip([f'{i}.T' for i in range(1617,1634)],['食品','エネルギー','建設資材','素材化学','医薬','自動車','鉄鋼非鉄','機械','電機精密','情報通信','電力ガス','運輸物流','商社卸売','小売','銀行','金融（除く銀行）','不動産']))
 US=dict(XLB='素材',XLC='通信サービス',XLE='エネルギー',XLF='金融',XLI='資本財',XLK='情報技術',XLP='生活必需品',XLRE='不動産',XLU='公益',XLV='医療',XLY='一般消費財')
@@ -112,35 +112,45 @@ if len(f): st.dataframe(f.sort_index(ascending=False),use_container_width=True)
 if notes: st.warning('財務取得の一部に失敗：'+' / '.join(notes))
 if actual_kind=='金融・REIT等（専用確認）': st.info('銀行なら自己資本比率・信用コスト・不良債権・利ざや、保険やREITなら業種固有指標を決算資料で確認。ここでは自動取得・判定しません。')
 st.subheader('05 独自価格補助（基本判定は変更しない）'); st.write(p['独自価格補助']); st.dataframe(table(p),hide_index=True,use_container_width=True)
-st.subheader('31 長期チャート｜BOX & RS と同じ配色')
-st.caption('白背景・陽線赤／陰線緑。確定足だけを表示。日足BOXは従来の日足ロジックをそのまま使用し、保有判定には使いません。')
-unit=st.radio('足の種類',['日足','週足','月足'],index=1,horizontal=True,key='lh101_unit')
-years=st.radio('表示期間（取得できた範囲）',[1,3,5,10],index=2,format_func=lambda x:f'{x}年',horizontal=True,key='lh101_years')
-ma_options={'日足':['MA30','MA12','MA24'],'週足':['MA30'],'月足':['MA12','MA24']}[unit]
-ma_labels={'MA30':'30週線','MA12':'12か月線','MA24':'24か月線'}
-mas=st.multiselect('移動平均線',ma_options,default=ma_options,format_func=lambda k:ma_labels[k],key='lh101_ma_'+unit)
-a,b,c=st.columns(3)
-show_box=a.checkbox('固定BOX（日足のみ）',value=True,disabled=unit!='日足',key='lh101_box')
-show_vol=b.checkbox('出来高',value=True,key='lh101_vol')
-show_rs=c.checkbox('対市場RS',value=True,key='lh101_rs')
-if chart_note: st.warning(chart_note)
-frame=window(chart_frame(d,cw,cm,ref,sessions,unit),years,d.index[-1])
-if frame.empty: st.info('表示期間に確定足がありません。')
+st.subheader('31 BOXチャート・長期チャート')
+st.caption('BOX & RS v2.1.9 のスマホ用チャートをそのまま使用。表示変更のみ。先人の基本判定・財務判定は変更しません。')
+style=st.radio('チャートの種類',['固定BOX（BOX & RSと同じ表示）','長期チャート（日足・週足・月足）'],key='lh102_style')
+if style=='固定BOX（BOX & RSと同じ表示）':
+    price_unit=q['株価通貨'] if q['株価通貨']!='不明' else ('円（日本市場の表示単位・配信元通貨未確認）' if japan else '通貨未確認')
+    try:
+        mobile=reference_box_chart(d,sessions)
+        mobile_html=chart_html(mobile,price_unit)
+        st.markdown(f'**{ticker}｜{name}**')
+        embed_chart(mobile_html,height=620,scrolling=True)
+        st.caption('水色＝確定BOX、紫破線＝参考床。足をタップすると日付・終値・天井・床・判定を確認できます。20／60／120／252営業日を切替。BOX & RSの通常基準日と同じ1050暦日の入力範囲で計算します。配信価格・履歴が異なれば結果も異なります。')
+        st.download_button('32 BOXチャートHTML保存',mobile_html,f'box_{ticker}_mobile.html','text/html',key='lh102_mobile_html')
+    except Exception as e:
+        st.warning(f'固定BOX表示不可：{type(e).__name__}: {e}。長期チャートへ切り替えてください。')
 else:
-    st.caption(f'表示：{frame.index[0].date()} ～ {frame.index[-1].date()}／{len(frame):,}本。取得範囲：{d.index[0].date()} ～ {d.index[-1].date()}。')
-    if d.index[0]>d.index[-1]-pd.DateOffset(years=years): st.warning('希望期間の全履歴を取得できていません。取得できた範囲のみ表示。')
-    if unit=='日足' and show_box and box_note: st.warning('固定BOXは比較不可：'+box_note)
-    if unit=='日足' and show_box and not box_note and len(bh) and bh.index[0]>frame.index[0]: st.info(f'BOX計算の有効履歴は {bh.index[0].date()} 以降です。')
-    if show_rs and frame[['RS126','RS252']].isna().all().all(): st.info('対市場RSは連続データ不足のため未表示。')
-    fig=price_figure(frame,f'{ticker}｜{name}　{unit}・{years}年',unit,bh if unit=='日足' else None,show_box,show_vol,show_rs,mas)
-    st.plotly_chart(fig,use_container_width=True,config=CONFIG,key='lh101_chart')
-    st.caption('RS：TOPIX連動ETF（日本株）／SPY（米国株）との半年126日・1年252日の相対騰落率。0より上は市場より強い。日足の長期線は確定週・月の値を表示。BOXの確定前にさかのぼって描きません。')
-    if unit!='日足': st.caption('固定BOXを確認するには日足に切り替えてください。週・月への変換で途中の突破を隠さないためです。')
-    st.download_button('32 チャートHTML保存（ブラウザで表示）',fig.to_html(full_html=True,include_plotlyjs=True,config=CONFIG),f'long_{ticker}_{unit}_{years}y.html','text/html',key='lh101_html')
-if unit=='日足' and not box_note and len(bh):
-    with st.expander('従来のBOX & RSと同じスマホ用チャート（直近252日）'):
-        price_unit=q['株価通貨'] if q['株価通貨']!='不明' else '通貨未確認'
-        embed_chart(chart_html(d.join(bh,how='inner'),price_unit),height=620,scrolling=True)
+    st.caption('白背景・陽線赤／陰線緑。確定足だけを表示。長期日足BOXは長期履歴で計算する参考表示で、固定BOX画面と異なる場合があります。')
+    unit=st.radio('足の種類',['日足','週足','月足'],index=1,horizontal=True,key='lh102_unit')
+    years=st.radio('表示期間（取得できた範囲）',[1,3,5,10],index=2,format_func=lambda x:f'{x}年',horizontal=True,key='lh102_years')
+    ma_options={'日足':['MA30','MA12','MA24'],'週足':['MA30'],'月足':['MA12','MA24']}[unit]
+    ma_labels={'MA30':'30週線','MA12':'12か月線','MA24':'24か月線'}
+    mas=st.multiselect('移動平均線',ma_options,default=ma_options,format_func=lambda k:ma_labels[k],key='lh102_ma_'+unit)
+    a,b,c=st.columns(3)
+    show_box=a.checkbox('固定BOX（日足のみ）',value=True,disabled=unit!='日足',key='lh102_box')
+    show_vol=b.checkbox('出来高',value=True,key='lh102_vol')
+    show_rs=c.checkbox('対市場RS',value=True,key='lh102_rs')
+    if chart_note: st.warning(chart_note)
+    frame=window(chart_frame(d,cw,cm,ref,sessions,unit),years,d.index[-1])
+    if frame.empty: st.info('表示期間に確定足がありません。')
+    else:
+        st.caption(f'表示：{frame.index[0].date()} ～ {frame.index[-1].date()}／{len(frame):,}本。取得範囲：{d.index[0].date()} ～ {d.index[-1].date()}。')
+        if d.index[0]>d.index[-1]-pd.DateOffset(years=years): st.warning('希望期間の全履歴を取得できていません。取得できた範囲のみ表示。')
+        if unit=='日足' and show_box and box_note: st.warning('固定BOXは比較不可：'+box_note)
+        if unit=='日足' and show_box and not box_note and len(bh) and bh.index[0]>frame.index[0]: st.info(f'BOX計算の有効履歴は {bh.index[0].date()} 以降です。')
+        if show_rs and frame[['RS126','RS252']].isna().all().all(): st.info('対市場RSは連続データ不足のため未表示。')
+        fig=price_figure(frame,f'{ticker}｜{name}　{unit}・{years}年',unit,bh if unit=='日足' else None,show_box,show_vol,show_rs,mas)
+        st.plotly_chart(fig,use_container_width=True,config=CONFIG,key='lh102_chart')
+        st.caption('RS：TOPIX連動ETF（日本株）／SPY（米国株）との半年126日・1年252日の相対騰落率。0より上は市場より強い。日足の長期線は確定週・月の値を表示。BOXの確定前にさかのぼって描きません。')
+        if unit!='日足': st.caption('固定BOXを確認するには日足に切り替えてください。週・月への変換で途中の突破を隠さないためです。')
+        st.download_button('32 チャートHTML保存（ブラウザで表示）',fig.to_html(full_html=True,include_plotlyjs=True,config=CONFIG),f'long_{ticker}_{unit}_{years}y.html','text/html',key='lh102_html')
 st.subheader('33 業績・配当グラフ（独自参考）')
 if len(f):
     curr=q['財務通貨']; scale=1e8 if curr=='JPY' else 1e6 if curr!='不明' else 1
