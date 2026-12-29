@@ -1,0 +1,15 @@
+test_financial (test_long_core.TestLong.test_financial) ... ok
+test_financial_missing (test_long_core.TestLong.test_financial_missing) ... ok
+test_financial_special (test_long_core.TestLong.test_financial_special) ... ok
+test_growth_missing (test_long_core.TestLong.test_growth_missing) ... ok
+test_incomplete_month (test_long_core.TestLong.test_incomplete_month) ... ok
+test_missing_month (test_long_core.TestLong.test_missing_month) ... ok
+test_negative (test_long_core.TestLong.test_negative) ... ok
+test_rs (test_long_core.TestLong.test_rs) ... ok
+test_stage_same (test_long_core.TestLong.test_stage_same) ... ok
+test_stale (test_long_core.TestLong.test_stale) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.822s
+
+OK
