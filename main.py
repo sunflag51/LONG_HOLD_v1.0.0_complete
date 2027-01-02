@@ -21,7 +21,7 @@ from return_ui import show_returns
 
 from company_study import company_data, show_company
 
-VERSION='1.0.7'
+VERSION='1.0.8'
 ROOT=Path(__file__).parent
 JP=dict(zip([f'{i}.T' for i in range(1617,1634)],['食品','エネルギー','建設資材','素材化学','医薬','自動車','鉄鋼非鉄','機械','電機精密','情報通信','電力ガス','運輸物流','商社卸売','小売','銀行','金融（除く銀行）','不動産']))
 US=dict(XLB='素材',XLC='通信サービス',XLE='エネルギー',XLF='金融',XLI='資本財',XLK='情報技術',XLP='生活必需品',XLRE='不動産',XLU='公益',XLV='医療',XLY='一般消費財')
@@ -76,7 +76,7 @@ kind=st.selectbox('企業の種類（金融・ETFは一般企業と分ける）'
 thesis=st.text_area('保有理由・競争力・事業リスク（自分の言葉で／任意）',key=market+ticker+'thesis',placeholder='例：どんな事業で利益を得るか。競合に勝てる理由。保有理由が崩れる条件。')
 settings=(market,ticker,name,sector,kind)
 if st.button('01 分析する',type='primary'):
-    st.session_state.pop('long_result_107',None)
+    st.session_state.pop('long_result_108',None)
     if not ticker: st.error('銘柄コードを入力してください。'); st.stop()
     try:
         now=datetime.now(ZoneInfo('Asia/Tokyo' if japan else 'America/New_York')); today=now.date()
@@ -119,14 +119,14 @@ if st.button('01 分析する',type='primary'):
                 return_note+=f' 収益率集計失敗：{type(e).__name__}: {e}'
                 return_annual,return_periods=study_returns(None,schedule.index,today,d.index[-1])
             f,q,actual_kind,notes,div_fiscal,research=download_finance(ticker,kind,today)
-            st.session_state['long_result_107']=(settings,datetime.now(ZoneInfo('Asia/Tokyo')).isoformat(),p,w,m,f,q,actual_kind,notes,log,d,ref,sessions,cw,cm,bh,box_note,dividends,div_note,chart_note,div_summary,div_fiscal,return_annual,return_periods,return_note,research)
+            st.session_state['long_result_108']=(settings,datetime.now(ZoneInfo('Asia/Tokyo')).isoformat(),p,w,m,f,q,actual_kind,notes,log,d,ref,sessions,cw,cm,bh,box_note,dividends,div_note,chart_note,div_summary,div_fiscal,return_annual,return_periods,return_note,research,history)
     except Exception as e: st.error(f'判定保留：{type(e).__name__}: {e}')
 logs=st.session_state.get('long_logs')
 if logs and logs[0]==settings:
     with st.expander('07 取得確認・失敗理由'): st.dataframe(pd.DataFrame(logs[1]),hide_index=True); st.write(logs[2])
-r=st.session_state.get('long_result_107')
+r=st.session_state.get('long_result_108')
 if not r or r[0]!=settings: st.stop()
-_,stamp,p,w,m,f,q,actual_kind,notes,log,d,ref,sessions,cw,cm,bh,box_note,dividends,div_note,chart_note,div_summary,div_fiscal,return_annual,return_periods,return_note,research=r
+_,stamp,p,w,m,f,q,actual_kind,notes,log,d,ref,sessions,cw,cm,bh,box_note,dividends,div_note,chart_note,div_summary,div_fiscal,return_annual,return_periods,return_note,research,history=r
 div=dividends['年間配当（1株）']
 st.caption(f'取得JST：{stamp}｜価格日：{p["日足基準日"]}｜調整株価／Yahoo Finance／独立照合なし。財務は現在取得できる年次資料で公表日は未照合。')
 st.subheader(f'{ticker}｜{name}')
@@ -214,7 +214,7 @@ lesson=f'【LONG HOLD v{VERSION} 配当学習】{market}｜{ticker}｜{name}｜{
 consultation(st,'35 配当学習相談用コピー',lesson,'ChatGPTに貼り付け、配当の見方を初心者向けに相談')
 return_lesson=show_returns(st,return_annual,return_periods,ticker,name,market,stamp,p['日足基準日'],q['株価通貨'],VERSION,return_note)
 profile,company_hist,company_ratios=research
-company_lesson=show_company(st,ticker,name,market,actual_kind,stamp,p['日足基準日'],VERSION,profile,company_hist,company_ratios,q,notes)
+company_lesson,valuation_history,valuation_summary=show_company(st,ticker,name,market,actual_kind,stamp,p['日足基準日'],VERSION,profile,company_hist,company_ratios,q,notes,history,sessions)
 st.subheader('08 長期保有の相談資料')
 text=f'【LONG HOLD v{VERSION}】{market}｜{ticker}｜{name}｜{actual_kind}\n取得JST={stamp}｜Yahoo Finance・独立照合なし。調整株価。年次資料の公表日未照合。\n【基本】既存ワインスタイン候補：{p["基本ステージ"]}／{p["基本理由"]}\n【独自・財務参考】\n'+table(q).to_csv(index=False)+'\n【年次データ】\n'+f.to_csv()+'\n【独自・価格参考】\n'+table(p).to_csv(index=False)+'\n【保有理由（本人記入）】\n'+(thesis or '未記入')+'\n【取得注意】'+(' / '.join(notes) or '明示エラーなし（欠損は未取得）')+'\n基本と独自を分け、保有理由の維持・業績悪化・割高感・次に確認する公式資料を初心者向けに解説。売買断定なし。金融・ETFは一般企業基準を適用しない。'
 text+='\n'+lesson+'\n'+return_lesson+'\n'+company_lesson
@@ -228,6 +228,8 @@ with zipfile.ZipFile(b,'w',zipfile.ZIP_DEFLATED) as z:
     z.writestr('company_consultation.txt',company_lesson.encode('utf-8'))
     z.writestr('company_annual.csv',company_hist.to_csv(index_label='決算期末').encode('utf-8-sig'))
     z.writestr('company_ratios.csv',company_ratios.to_csv(index=False).encode('utf-8-sig'))
+    z.writestr('company_valuation_history.csv',valuation_history.to_csv(index=False).encode('utf-8-sig'))
+    z.writestr('company_valuation_summary.csv',valuation_summary.to_csv(index=False).encode('utf-8-sig'))
 st.download_button('10 分析資料ZIP保存',b.getvalue(),f'long_{ticker}_{p["日足基準日"]}.zip','application/zip')
 st.download_button('11 相談文TXT保存',text,f'long_{ticker}.txt','text/plain')
 st.caption('本アプリは学習用。企業価値や将来成長を保証せず、長期保有の成否・有効性は未検証。')

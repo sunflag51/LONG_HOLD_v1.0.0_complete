@@ -1,74 +1,9 @@
-LONG HOLD v1.0.7
-Python compileall: PASS
-pytest: 66 passed, 1 warning (existing pandas FutureWarning), 3 subtests passed
-8 new tests: formula, currency mismatch, missing currency, loss, missing common equity, special types, missing data, unchanged original data and consultation content.
-Not tested: live Streamlit UI, iPhone clipboard, online financial retrieval and official verification.
+..................................................................... [ 88%]
+.........                                                                [100%]
+=============================== warnings summary ===============================
+test_dividend_study.py::TestDividend::test_fiscal_no_common
+  /mnt/data/lh108/dividend_study.py:66: FutureWarning: The behavior of array concatenation with empty entries is deprecated. In a future version, this will no longer exclude empty items when determining the result dtype. To retain the old behavior, exclude the empty entries before the concat operation.
+    paid=total.combine_first(common); result['簡易FCF配当負担%']=100*paid/fcf.where(fcf>0)
 
-test_cut_and_flat (test_dividend_study.TestDividend.test_cut_and_flat) ... ok
-test_empty (test_dividend_study.TestDividend.test_empty) ... ok
-test_fiscal (test_dividend_study.TestDividend.test_fiscal) ... ok
-test_fiscal_no_common (test_dividend_study.TestDividend.test_fiscal_no_common) ... /mnt/data/work/dividend_study.py:66: FutureWarning: The behavior of array concatenation with empty entries is deprecated. In a future version, this will no longer exclude empty items when determining the result dtype. To retain the old behavior, exclude the empty entries before the concat operation.
-  paid=total.combine_first(common); result['簡易FCF配当負担%']=100*paid/fcf.where(fcf>0)
-ok
-test_gap (test_dividend_study.TestDividend.test_gap) ... ok
-test_no_event (test_dividend_study.TestDividend.test_no_event) ... ok
-test_no_future_yield (test_dividend_study.TestDividend.test_no_future_yield) ... ok
-test_split_no_double_adjust (test_dividend_study.TestDividend.test_split_no_double_adjust) ... ok
-test_ten_years (test_dividend_study.TestDividend.test_ten_years) ... ok
-test_base_slice_unchanged (test_long_chart.TestChart.test_base_slice_unchanged) ... ok
-test_box_groups_and_chart (test_long_chart.TestChart.test_box_groups_and_chart) ... ok
-test_box_missing (test_long_chart.TestChart.test_box_missing) ... ok
-test_chart_all_units (test_long_chart.TestChart.test_chart_all_units) ... ok
-test_dividend (test_long_chart.TestChart.test_dividend) ... ok
-test_finance_missing (test_long_chart.TestChart.test_finance_missing) ... ok
-test_no_future_month (test_long_chart.TestChart.test_no_future_month) ... ok
-test_reference_box_chart_matches_original_input (test_long_chart.TestChart.test_reference_box_chart_matches_original_input) ... ok
-test_reference_box_missing (test_long_chart.TestChart.test_reference_box_missing) ... ok
-test_rs_matches_existing (test_long_chart.TestChart.test_rs_matches_existing) ... ok
-test_rs_missing (test_long_chart.TestChart.test_rs_missing) ... ok
-test_financial (test_long_core.TestLong.test_financial) ... ok
-test_financial_missing (test_long_core.TestLong.test_financial_missing) ... ok
-test_financial_special (test_long_core.TestLong.test_financial_special) ... ok
-test_growth_missing (test_long_core.TestLong.test_growth_missing) ... ok
-test_incomplete_month (test_long_core.TestLong.test_incomplete_month) ... ok
-test_missing_month (test_long_core.TestLong.test_missing_month) ... ok
-test_negative (test_long_core.TestLong.test_negative) ... ok
-test_rs (test_long_core.TestLong.test_rs) ... ok
-test_stage_same (test_long_core.TestLong.test_stage_same) ... ok
-test_stale (test_long_core.TestLong.test_stale) ... ok
-test_daily_box (test_mobile_long.TestMobileLong.test_daily_box) ... ok
-test_empty (test_mobile_long.TestMobileLong.test_empty) ... ok
-test_monthly_no_box (test_mobile_long.TestMobileLong.test_monthly_no_box) ... ok
-test_safe_title (test_mobile_long.TestMobileLong.test_safe_title) ... ok
-test_weekly (test_mobile_long.TestMobileLong.test_weekly) ... ok
-test_capital_gains (test_return_study.TestReturns.test_capital_gains) ... ok
-test_current_year_no_future (test_return_study.TestReturns.test_current_year_no_future) ... ok
-test_empty (test_return_study.TestReturns.test_empty) ... ok
-test_gain_and_dividend (test_return_study.TestReturns.test_gain_and_dividend) ... ok
-test_gap (test_return_study.TestReturns.test_gap) ... ok
-test_large_price_jump (test_return_study.TestReturns.test_large_price_jump) ... ok
-test_loss_not_offset (test_return_study.TestReturns.test_loss_not_offset) ... ok
-test_missing_dividend_column (test_return_study.TestReturns.test_missing_dividend_column) ... ok
-test_new_year_before_first_session (test_return_study.TestReturns.test_new_year_before_first_session) ... ok
-test_no_adjusted (test_return_study.TestReturns.test_no_adjusted) ... ok
-test_no_dividend_record (test_return_study.TestReturns.test_no_dividend_record) ... ok
-test_prior_year_end_required (test_return_study.TestReturns.test_prior_year_end_required) ... ok
-test_split_no_double_adjust (test_return_study.TestReturns.test_split_no_double_adjust) ... ok
-test_ten_years_no_reinvestment (test_return_study.TestReturns.test_ten_years_no_reinvestment) ... ok
-test_zero_consistent (test_return_study.TestReturns.test_zero_consistent) ... ok
-test_empty_ui (test_return_ui.TestReturnUI.test_empty_ui) ... ok
-test_three_modes (test_return_ui.TestReturnUI.test_three_modes) ... ok
-test_20_sessions (test_rs104.TestRS104.test_20_sessions) ... ok
-test_base_and_warmup (test_rs104.TestRS104.test_base_and_warmup) ... ok
-test_missing_benchmark (test_rs104.TestRS104.test_missing_benchmark) ... ok
-test_missing_no_fill (test_rs104.TestRS104.test_missing_no_fill) ... ok
-test_no_future (test_rs104.TestRS104.test_no_future) ... ok
-test_sample_week_month (test_rs104.TestRS104.test_sample_week_month) ... ok
-
-----------------------------------------------------------------------
-Ran 58 tests in 7.425s
-
-OK
-
-Python compileall: PASS
-Synthetic data and mocked UI; live Streamlit, iPhone, online acquisition and official data verification not tested.
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+78 passed, 1 warning, 3 subtests passed in 6.52s
