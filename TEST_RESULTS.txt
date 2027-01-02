@@ -1,3 +1,9 @@
+LONG HOLD v1.0.7
+Python compileall: PASS
+pytest: 66 passed, 1 warning (existing pandas FutureWarning), 3 subtests passed
+8 new tests: formula, currency mismatch, missing currency, loss, missing common equity, special types, missing data, unchanged original data and consultation content.
+Not tested: live Streamlit UI, iPhone clipboard, online financial retrieval and official verification.
+
 test_cut_and_flat (test_dividend_study.TestDividend.test_cut_and_flat) ... ok
 test_empty (test_dividend_study.TestDividend.test_empty) ... ok
 test_fiscal (test_dividend_study.TestDividend.test_fiscal) ... ok
